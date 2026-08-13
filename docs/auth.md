@@ -32,7 +32,7 @@ sequenceDiagram
 |-------|-------------|
 | `sub` | User UUID |
 | `type` | `ACCESS_TOKEN` |
-| `role` | Staff role (`admin` \| `doctor` \| `nurse`) |
+| `role` | Staff role (`ADMIN` \| `DOCTOR` \| `NURSE`) |
 | `email` | Optional, when user has email |
 
 ## Environment variables
@@ -43,83 +43,62 @@ JWT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 JWT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
 ```
 
-Generate RS256 keys (example):
+Escaped `\n` sequences in env values are normalized when loading keys.
 
-```bash
-openssl genrsa -out private.pem 2048
-openssl rsa -in private.pem -pubout -out public.pem
-```
+## Endpoints
 
-## API endpoints
+| Method | Path | Auth | Throttle | Body / notes |
+|--------|------|------|----------|--------------|
+| `POST` | `/auth/login` | Public (`@PublicRoute`) | 10 / 60s | `{ username, password }` — `username` matches username **or** verified email |
+| `GET` | `/auth/me` | JWT | Global | Current `UserDto` |
 
-Rate limits use `@nestjs/throttler` on public routes.
+Login checks: user exists, `isActive`, bcrypt password match. Response:
 
-### Public
-
-| Method | Path | Body | Response | Notes |
-|--------|------|------|----------|-------|
-| `POST` | `/auth/login` | `{ username, password }` | `AuthTokenDto` | `username` field accepts username or verified email |
-
-### Authenticated (`Authorization: Bearer <accessToken>`)
-
-| Method | Path | Response |
-|--------|------|----------|
-| `GET` | `/auth/me` | `UserDto` |
-
-### Login response shape
-
-```json
+```ts
 {
-  "user": { "id": "...", "username": "...", "role": "admin", "isActive": true },
-  "token": {
-    "accessToken": "<jwt>",
-    "expiresIn": 86400
-  }
+  user: UserDto;
+  token: { accessToken: string; expiresIn: number };
 }
 ```
 
-## Login rules
+## Guards & decorators
 
-- **Login identifier:** username, or verified email if `email_verified_at` is set
-- Inactive users cannot log in
+| Decorator / guard | Behavior |
+|-------------------|----------|
+| `@Auth()` | Requires JWT (`AuthGuard`) + optional roles (`RolesGuard`) |
+| `@Auth([StaffRole.ADMIN])` | JWT + minimum role rank |
+| `@PublicRoute(true)` | Skip auth (used on login) |
+| `@AuthUser()` | Inject authenticated user entity/DTO into handler |
 
-## Guards and decorators
+### Role hierarchy
 
-Protected routes use `@Auth()` from `src/decorators/http.decorators.ts`:
-
-```typescript
-@Auth()                    // JWT required
-@Auth([StaffRole.ADMIN])   // JWT + staff role
-@PublicRoute(true)         // skip JWT (used on auth controller)
+```ts
+enum StaffRole {
+  NURSE = 'NURSE',   // rank 1
+  DOCTOR = 'DOCTOR', // rank 2
+  ADMIN = 'ADMIN',   // rank 3
+}
 ```
 
-Guard chain: `AuthGuard` → `RolesGuard`.
+A caller passes if their rank is **≥** the required role. Example: `@Auth([StaffRole.DOCTOR])` allows `DOCTOR` and `ADMIN`, not `NURSE`.
 
-Inject current user: `@AuthUser() user: JwtAuthenticatedUser`.
+## Bootstrap admin
 
-## Bootstrap account
-
-`SeedService` creates the default admin on first app start (idempotent):
+`SeedModule` / `SeedService` (idempotent on empty admin):
 
 - Username: `admin`
 - Password: `0123456789`
-- Role: `admin`
+- Role: `ADMIN`
 
-**Rotate the admin password in production** after first deploy.
+Change this password immediately in non-local environments.
 
-## Production checklist
+## Client expectations
 
-- [ ] Set strong RS256 keys; never commit real keys
-- [ ] Change default `admin` password
-- [ ] Run migrations: `yarn migration:run`
+- Store `accessToken` and schedule re-login before `expiresIn`
+- Send `Authorization: Bearer <token>` on every protected call
+- Treat `401` as session end (FE clears storage and redirects to `/login`)
 
-## Module layout
+## Related
 
-| Path | Responsibility |
-|------|----------------|
-| `src/modules/auth/auth.module.ts` | JWT + Passport |
-| `src/modules/auth/auth.controller.ts` | HTTP routes |
-| `src/modules/auth/auth.service.ts` | Login + me |
-| `src/modules/auth/strategies/jwt.strategy.ts` | Token validation |
-| `src/guards/auth.guard.ts` | Bearer JWT guard |
-| `src/guards/roles.guard.ts` | Staff role check |
+- FE auth: `InSight-Care-FE/src/auth/*`
+- Admin user CRUD: `UserAdminController` under `/admin/users`
