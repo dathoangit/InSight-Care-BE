@@ -18,6 +18,7 @@ import {
 import { DataSource } from 'typeorm';
 
 import { BEDS_STATUS_TODAY_CACHE_TTL_MS } from './constants/cache-keys';
+import { getTypeOrmMigrationsGlob } from './database/typeorm-migrations.path';
 import { HttpExceptionFilter } from './filters/bad-request.filter';
 import { QueryFailedFilter } from './filters/query-failed.filter';
 import { ResponseInterceptor } from './interceptors/responseInterceptor.service';
@@ -93,7 +94,7 @@ import { SnakeNamingStrategy } from './snake-naming.strategy';
           autoLoadEntities: true,
           migrationsRun:
             configService.get<string>('TYPEORM_MIGRATIONS_RUN') === 'true',
-          migrations: ['dist/database/migrations/*.js'],
+          migrations: [getTypeOrmMigrationsGlob()],
           synchronize: false,
           logging: process.env.NODE_ENV === 'development',
         };

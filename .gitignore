@@ -61,6 +61,9 @@ typings/
 
 # next.js build output
 .next
+
+# Generated Windows offline installer (Node runtime, PostgreSQL installer, zip)
+dist-offline/
 ### Example user template template
 ### Example user template
 

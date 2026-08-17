@@ -26,6 +26,8 @@ export async function bootstrap(): Promise<NestExpressApplication> {
     new ExpressAdapter(),
   );
 
+  app.enableShutdownHooks();
+
   app.enableCors({
     origin: true,
     credentials: true,

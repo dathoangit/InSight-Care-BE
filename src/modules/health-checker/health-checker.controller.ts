@@ -3,22 +3,21 @@ import {
   HealthCheck,
   type HealthCheckResult,
   HealthCheckService,
+  TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
-
-import { ServiceHealthIndicator } from './health-indicators/service.indicator';
 
 @Controller('health')
 export class HealthCheckerController {
   constructor(
-    private healthCheckService: HealthCheckService,
-    private serviceIndicator: ServiceHealthIndicator,
+    private readonly healthCheckService: HealthCheckService,
+    private readonly typeOrmHealthIndicator: TypeOrmHealthIndicator,
   ) {}
 
   @Get()
   @HealthCheck()
-  async check(): Promise<HealthCheckResult> {
+  check(): Promise<HealthCheckResult> {
     return this.healthCheckService.check([
-      () => this.serviceIndicator.isHealthy('search-service-health'),
+      () => this.typeOrmHealthIndicator.pingCheck('database'),
     ]);
   }
 }

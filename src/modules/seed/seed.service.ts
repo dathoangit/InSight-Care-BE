@@ -10,6 +10,7 @@ import { RoomEntity } from '../layout/entities/room.entity';
 import { UserEntity } from '../user/user.entity';
 import { buildBedNames } from './bed-name.utils';
 import { HOSPITAL_LAYOUT } from './constants/hospital-layout';
+import { resolveSeedAdminConfig } from './seed-admin.config';
 
 interface IRoomSeedSpec {
   floor: HospitalFloorLabel;
@@ -92,8 +93,9 @@ export class SeedService implements OnModuleInit {
   }
 
   private async seedAdminUser(): Promise<void> {
+    const admin = resolveSeedAdminConfig();
     const existingAdmin = await this.userRepository.findOne({
-      where: { username: 'admin' },
+      where: { username: admin.username },
     });
 
     if (existingAdmin) {
@@ -102,16 +104,16 @@ export class SeedService implements OnModuleInit {
 
     await this.userRepository.save(
       this.userRepository.create({
-        username: 'admin',
-        fullName: 'Quản trị viên',
-        email: 'admin@example.com',
-        passwordHash: generateHash('0123456789'),
+        username: admin.username,
+        fullName: admin.fullName,
+        email: admin.email,
+        passwordHash: generateHash(admin.password),
         role: StaffRole.ADMIN,
         isActive: true,
         emailVerifiedAt: null,
       }),
     );
 
-    this.logger.log('Seeded default admin user (admin / 0123456789)');
+    this.logger.log(`Seeded default admin user (${admin.username})`);
   }
 }
